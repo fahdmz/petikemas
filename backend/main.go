@@ -7,10 +7,12 @@ import (
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 )
 
 type server struct {
-	db *pgxpool.Pool
+	db  *pgxpool.Pool
+	rdb *redis.Client
 }
 
 func main() {
@@ -28,11 +30,26 @@ func main() {
 	}
 
 	log.Println("Connected to Postgres")
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		log.Fatal("REDIS_ADDR is not set")
+	}
+
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr})
+	err = rdb.Ping(context.Background()).Err()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	log.Println("connected to Redis")
 
 	mux := http.NewServeMux()
-	s := &server{db: db}
+	s := &server{db: db, rdb: rdb}
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /register", s.register)
+	mux.HandleFunc("POST /login", s.login)
+	mux.HandleFunc("GET /me", s.requireUser(s.me))
+	mux.HandleFunc("POST /logout", s.logout)
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
