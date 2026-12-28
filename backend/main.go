@@ -32,6 +32,7 @@ func main() {
 	mux := http.NewServeMux()
 	s := &server{db: db}
 	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("POST /register", s.register)
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
