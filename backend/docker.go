@@ -10,10 +10,11 @@ import (
 type appTemplate struct {
 	Image string
 	Port  string
+	Price int64
 }
 
 var appTemplates = map[string]appTemplate{
-	"uptime-kuma": {Image: "louislam/uptime-kuma:1", Port: "3001"},
+	"uptime-kuma": {Image: "louislam/uptime-kuma:1", Port: "3001", Price: 15000},
 }
 
 func runContainer(ctx context.Context, name string, app appTemplate) (string, error) {
