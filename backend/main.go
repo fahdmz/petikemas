@@ -2,17 +2,21 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
 
 type server struct {
-	db  *pgxpool.Pool
-	rdb *redis.Client
+	db            *pgxpool.Pool
+	rdb           *redis.Client
+	sumopodKey    string
+	webhookSecret []byte
 }
 
 func main() {
@@ -43,13 +47,26 @@ func main() {
 
 	log.Println("connected to Redis")
 
+	sumopodKey := os.Getenv("SUMOPOD_API_KEY")
+	if sumopodKey == "" {
+		log.Fatal("SUMOPOD_API_KEY is not set")
+	}
+
+	webhookSecret, err := base64.StdEncoding.DecodeString(
+		strings.TrimPrefix(os.Getenv("SUMOPOD_WEBHOOK_SECRET"), "whsec_"))
+	if err != nil || len(webhookSecret) == 0 {
+		log.Fatal("SUMOPOD_WEBHOOK_SECRET is missing or invalid")
+	}
+
 	mux := http.NewServeMux()
-	s := &server{db: db, rdb: rdb}
+	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret}
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /login", s.login)
 	mux.HandleFunc("GET /me", s.requireUser(s.me))
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("POST /topups", s.requireUser(s.createTopup))
+	mux.HandleFunc("POST /webhooks/sumopod", s.sumopodWebhook)
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
