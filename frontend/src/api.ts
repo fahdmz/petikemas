@@ -1,17 +1,38 @@
 export type User = { id: string; email: string }
+export type CatalogApp = { id: string; name: string; description: string; price: number }
+export type Deployment = {
+  id: string
+  app: string
+  price: number
+  status: 'creating' | 'running' | 'failed'
+  address: string | null
+  expires_at: string
+}
 
-class ApiError extends Error {
+export const SERVER_ERROR = 'Server sedang bermasalah. Coba lagi sebentar lagi.'
+
+export class ApiError extends Error {
   status: number
 
-  constructor(status: number) {
-    super(`HTTP ${status}`)
+  constructor(status: number, message: string) {
+    super(message)
     this.status = status
   }
 }
 
+let onUnauthorized: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler
+}
+
 async function request(path: string, init?: RequestInit) {
   const response = await fetch(`/api${path}`, init)
-  if (!response.ok) throw new ApiError(response.status)
+  if (!response.ok) {
+    const message = (await response.text()).trim()
+    if (response.status === 401) onUnauthorized?.()
+    throw new ApiError(response.status, message)
+  }
   return response
 }
 
@@ -45,6 +66,33 @@ export async function getMe(): Promise<User | null> {
   }
 }
 
+export async function getBalance(): Promise<number> {
+  const response = await request('/balance')
+  return (await response.json()).balance
+}
+
+export async function getCatalog(): Promise<CatalogApp[]> {
+  const response = await request('/catalog')
+  return (await response.json()).apps
+}
+
+export async function getDeployments(): Promise<Deployment[]> {
+  const response = await request('/deployments')
+  return response.json()
+}
+
+export function createDeployment(app: string) {
+  return request('/deployments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ app }),
+  })
+}
+
+export function deleteDeployment(id: string) {
+  return request(`/deployments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 export function errorMessage(error: unknown) {
   switch (error instanceof ApiError ? error.status : 0) {
     case 400:
@@ -54,6 +102,6 @@ export function errorMessage(error: unknown) {
     case 409:
       return 'Email ini sudah terdaftar. Coba masuk.'
     default:
-      return 'Server sedang bermasalah. Coba lagi sebentar lagi.'
+      return SERVER_ERROR
   }
 }

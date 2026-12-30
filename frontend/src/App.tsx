@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
-import { errorMessage, getMe, type User } from './api'
-import Aplikasi from './Aplikasi'
+import { getMe, SERVER_ERROR, type User } from './api'
 import AuthForm from './AuthForm'
+import LoggedIn from './LoggedIn'
 
 type Session =
   | { status: 'loading' }
-  | { status: 'error'; message: string }
+  | { status: 'error' }
   | { status: 'ready'; user: User | null }
 
 export default function App() {
@@ -18,8 +18,8 @@ export default function App() {
       (user) => {
         if (!ignore) setSession({ status: 'ready', user })
       },
-      (error) => {
-        if (!ignore) setSession({ status: 'error', message: errorMessage(error) })
+      () => {
+        if (!ignore) setSession({ status: 'error' })
       },
     )
     return () => {
@@ -29,6 +29,10 @@ export default function App() {
 
   function setUser(user: User | null) {
     setSession({ status: 'ready', user })
+  }
+
+  if (session.status === 'ready' && session.user) {
+    return <LoggedIn user={session.user} onLogout={() => setUser(null)} />
   }
 
   return (
@@ -44,37 +48,18 @@ export default function App() {
       {session.status === 'error' && (
         <main className="page">
           <p className="error" role="alert">
-            {session.message}
+            {SERVER_ERROR}
           </p>
         </main>
       )}
-      {session.status === 'ready' && <Pages user={session.user} setUser={setUser} />}
+      {session.status === 'ready' && (
+        <Routes>
+          <Route path="/" element={<Navigate to="/masuk" replace />} />
+          <Route path="/masuk" element={<AuthForm key="masuk" mode="masuk" onLogin={setUser} />} />
+          <Route path="/daftar" element={<AuthForm key="daftar" mode="daftar" onLogin={setUser} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      )}
     </>
-  )
-}
-
-type PagesProps = { user: User | null; setUser: (user: User | null) => void }
-
-function Pages({ user, setUser }: PagesProps) {
-  const toApp = <Navigate to="/aplikasi" replace />
-  const toLogin = <Navigate to="/masuk" replace />
-
-  return (
-    <Routes>
-      <Route path="/" element={toLogin} />
-      <Route
-        path="/masuk"
-        element={user ? toApp : <AuthForm key="masuk" mode="masuk" onLogin={setUser} />}
-      />
-      <Route
-        path="/daftar"
-        element={user ? toApp : <AuthForm key="daftar" mode="daftar" onLogin={setUser} />}
-      />
-      <Route
-        path="/aplikasi"
-        element={user ? <Aplikasi user={user} onLogout={() => setUser(null)} /> : toLogin}
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
   )
 }
