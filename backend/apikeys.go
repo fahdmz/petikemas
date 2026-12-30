@@ -4,8 +4,10 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -94,4 +96,30 @@ func (s *server) revokeAPIKey(w http.ResponseWriter, r *http.Request, userID str
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *server) requireAPIKey(next func(w http.ResponseWriter, r *http.Request, userID string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		key, found := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !found {
+			http.Error(w, "missing api key", http.StatusUnauthorized)
+			return
+		}
+
+		var userID string
+		err := s.db.QueryRow(r.Context(),
+			"SELECT user_id FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL",
+			hashAPIKey(key)).Scan(&userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "invalid api key", http.StatusUnauthorized)
+			return
+		}
+		if err != nil {
+			log.Println("find api key:", err)
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+
+		next(w, r, userID)
+	}
 }

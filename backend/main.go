@@ -17,6 +17,7 @@ type server struct {
 	rdb           *redis.Client
 	sumopodKey    string
 	webhookSecret []byte
+	groqKey       string
 }
 
 func main() {
@@ -58,8 +59,13 @@ func main() {
 		log.Fatal("SUMOPOD_WEBHOOK_SECRET is missing or invalid")
 	}
 
+	groqKey := os.Getenv("GROQ_API_KEY")
+	if groqKey == "" {
+		log.Fatal("GROQ_API_KEY is not set")
+	}
+
 	mux := http.NewServeMux()
-	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret}
+	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey}
 	s.recoverDeployments(context.Background())
 	go s.runExpiry(context.Background())
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -76,6 +82,7 @@ func main() {
 	mux.HandleFunc("POST /api-keys", s.requireUser(s.createAPIKey))
 	mux.HandleFunc("GET /api-keys", s.requireUser(s.listAPIKeys))
 	mux.HandleFunc("DELETE /api-keys/{id}", s.requireUser(s.revokeAPIKey))
+	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.chat))
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
