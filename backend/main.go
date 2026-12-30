@@ -84,6 +84,8 @@ func main() {
 	mux.HandleFunc("GET /api-keys", s.requireUser(s.listAPIKeys))
 	mux.HandleFunc("DELETE /api-keys/{id}", s.requireUser(s.revokeAPIKey))
 	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.chat))
+	mux.HandleFunc("GET /catalog", s.catalog)
+	mux.HandleFunc("GET /ledger", s.requireUser(s.listLedger))
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)

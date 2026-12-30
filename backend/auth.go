@@ -126,7 +126,7 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(input.Password) < 8 || len(input.Password) > 72 {
-		http.Error(w, "password must be 8 or 72 bytes", http.StatusBadRequest)
+		http.Error(w, "password must be 8 to 72 bytes", http.StatusBadRequest)
 		return
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
