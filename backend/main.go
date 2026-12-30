@@ -73,6 +73,9 @@ func main() {
 	mux.HandleFunc("POST /deployments", s.requireUser(s.createDeployment))
 	mux.HandleFunc("GET /deployments", s.requireUser(s.listDeployments))
 	mux.HandleFunc("DELETE /deployments/{id}", s.requireUser(s.deleteDeployments))
+	mux.HandleFunc("POST /api-keys", s.requireUser(s.createAPIKey))
+	mux.HandleFunc("GET /api-keys", s.requireUser(s.listAPIKeys))
+	mux.HandleFunc("DELETE /api-keys/{id}", s.requireUser(s.revokeAPIKey))
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
