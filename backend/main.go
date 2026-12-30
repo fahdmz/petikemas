@@ -67,6 +67,7 @@ func main() {
 	mux := http.NewServeMux()
 	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey}
 	s.recoverDeployments(context.Background())
+	s.recoverAI(context.Background())
 	go s.runExpiry(context.Background())
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /register", s.register)
