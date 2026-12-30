@@ -15,10 +15,6 @@ const groqChatURL = "https://api.groq.com/openai/v1/chat/completions"
 
 var groqClient = &http.Client{Timeout: 60 * time.Second}
 
-var aiModels = map[string]bool{
-	"openai/gpt-oss-20b": true,
-}
-
 func (s *server) askModel(ctx context.Context, model string, messages json.RawMessage) ([]byte, error) {
 	body, err := json.Marshal(map[string]any{
 		"model":                 model,
@@ -62,7 +58,8 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request, userID string) {
 		http.Error(w, "invalid input", http.StatusBadRequest)
 		return
 	}
-	if !aiModels[input.Model] {
+	_, ok := aiModels[input.Model]
+	if !ok {
 		http.Error(w, "unknown model", http.StatusBadRequest)
 		return
 	}
