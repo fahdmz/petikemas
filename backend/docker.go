@@ -39,7 +39,7 @@ func runContainer(ctx context.Context, name string, app appTemplate) (string, er
 
 func removeContainer(ctx context.Context, name string) error {
 	out, err := exec.CommandContext(ctx, "docker", "rm", "-f", name).CombinedOutput()
-	if err != nil {
+	if err != nil && !strings.Contains(string(out), "No such container") {
 		return fmt.Errorf("docker rm: %w: %s", err, out)
 	}
 	return nil
