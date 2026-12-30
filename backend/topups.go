@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -57,4 +60,24 @@ func (s *server) createTopup(w http.ResponseWriter, r *http.Request, userID stri
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{"id": topupID, "payment_link_url": link})
+}
+
+func (s *server) getTopup(w http.ResponseWriter, r *http.Request, userID string) {
+	var amount int64
+	var status string
+	err := s.db.QueryRow(r.Context(),
+		`SELECT amount, status FROM topups
+		WHERE id::text = $1 AND user_id = $2`, r.PathValue("id"), userID).Scan(&amount, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "topup not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Println("find topup:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"amount": amount, "status": status})
 }

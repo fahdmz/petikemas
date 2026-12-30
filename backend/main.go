@@ -18,6 +18,7 @@ type server struct {
 	sumopodKey    string
 	webhookSecret []byte
 	groqKey       string
+	appURL        string
 }
 
 func main() {
@@ -64,8 +65,13 @@ func main() {
 		log.Fatal("GROQ_API_KEY is not set")
 	}
 
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		log.Fatal("APP_URL is not set")
+	}
+
 	mux := http.NewServeMux()
-	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey}
+	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey, appURL: appURL}
 	s.recoverDeployments(context.Background())
 	s.recoverAI(context.Background())
 	go s.runExpiry(context.Background())
@@ -86,6 +92,7 @@ func main() {
 	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.chat))
 	mux.HandleFunc("GET /catalog", s.catalog)
 	mux.HandleFunc("GET /ledger", s.requireUser(s.listLedger))
+	mux.HandleFunc("GET /topups/{id}", s.requireUser(s.getTopup))
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)

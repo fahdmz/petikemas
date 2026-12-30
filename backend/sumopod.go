@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -15,13 +16,17 @@ const sumopodPaymentsURL = "https://api-pay-sandbox.sumopod.com/api/v1/payments"
 var sumopodClient = &http.Client{Timeout: 10 * time.Second}
 
 func (s *server) createPayment(ctx context.Context, topupID string, amount int64) (string, error) {
-	body, err := json.Marshal(map[string]any{
+	input := map[string]any{
 		"order_id":                 topupID,
 		"amount":                   amount,
 		"currency":                 "IDR",
 		"payment_method_type_code": "QRIS",
-	})
+	}
+	if strings.HasPrefix(s.appURL, "https://") {
+		input["success_return_url"] = s.appURL + "/saldo?topup=" + topupID
+	}
 
+	body, err := json.Marshal(input)
 	if err != nil {
 		return "", err
 	}
