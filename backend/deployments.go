@@ -7,9 +7,87 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 var errInsufficientBalance = errors.New("insufficient balance")
+
+type deployment struct {
+	ID        string    `json:"id"`
+	App       string    `json:"app"`
+	Price     int64     `json:"price"`
+	Status    string    `json:"status"`
+	Address   *string   `json:"address"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (s *server) listDeployments(w http.ResponseWriter, r *http.Request, userID string) {
+	rows, err := s.db.Query(r.Context(),
+		`SELECT id, app, price, status, address, expires_at FROM deployments
+		WHERE user_id = $1 AND status <> 'deleted'
+		ORDER BY created_at DESC`, userID)
+
+	if err != nil {
+		log.Println("list deployments:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	deployments := []deployment{}
+
+	for rows.Next() {
+		var d deployment
+		err = rows.Scan(&d.ID, &d.App, &d.Price, &d.Status, &d.Address, &d.ExpiresAt)
+		if err != nil {
+			log.Println("scan deployment:", err)
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+		deployments = append(deployments, d)
+	}
+
+	if rows.Err() != nil {
+		log.Println("read deployments:", rows.Err())
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(deployments)
+}
+
+func (s *server) deleteDeployments(w http.ResponseWriter, r *http.Request, userID string) {
+	ctx := context.WithoutCancel(r.Context())
+
+	var deploymentID string
+	err := s.db.QueryRow(ctx,
+		`SELECT id FROM deployments
+		WHERE id::text = $1 AND user_id = $2 AND status = 'running'`, r.PathValue("id"), userID).Scan(&deploymentID)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "deployment not found", http.StatusNotFound)
+		return
+	}
+
+	err = removeContainer(ctx, "petikemas-"+deploymentID)
+	if err != nil {
+		log.Println("remove container:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	_, err = s.db.Exec(ctx,
+		"UPDATE deployments SET status = 'deleted' WHERE id = $1", deploymentID)
+
+	if err != nil {
+		log.Println("mark deployment deleted:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
 func (s *server) chargeDeployment(ctx context.Context, userID, app string, price int64) (string, error) {
 	tx, err := s.db.Begin(ctx)

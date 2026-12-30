@@ -69,6 +69,8 @@ func main() {
 	mux.HandleFunc("POST /webhooks/sumopod", s.sumopodWebhook)
 	mux.HandleFunc("GET /balance", s.requireUser(s.balance))
 	mux.HandleFunc("POST /deployments", s.requireUser(s.createDeployment))
+	mux.HandleFunc("GET /deployments", s.requireUser(s.listDeployments))
+	mux.HandleFunc("DELETE /deployments/{id}", s.requireUser(s.deleteDeployments))
 
 	log.Println("listening on 127.0.0.1:8080")
 	err = http.ListenAndServe("127.0.0.1:8080", mux)
