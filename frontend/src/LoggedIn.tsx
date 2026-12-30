@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { getBalance, logout, SERVER_ERROR, setUnauthorizedHandler, type User } from './api'
 import Aplikasi from './Aplikasi'
 import { rupiah } from './rupiah'
+import Saldo from './Saldo'
 import { useDeploy } from './useDeploy'
 
 type Props = { user: User; onLogout: () => void }
@@ -30,6 +31,12 @@ export default function LoggedIn({ user, onLogout }: Props) {
   }, [])
 
   const deploy = useDeploy(refreshBalance)
+  const { clearShortfall } = deploy
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    if (pathname !== '/aplikasi') clearShortfall()
+  }, [pathname, deploy.shortfall, clearShortfall])
 
   useEffect(() => {
     setUnauthorizedHandler(onLogout)
@@ -81,7 +88,12 @@ export default function LoggedIn({ user, onLogout }: Props) {
       </header>
       <Routes>
         <Route path="/aplikasi" element={<Aplikasi deploy={deploy} refreshBalance={refreshBalance} />} />
-        <Route path="/saldo" element={<TitlePage title="Saldo" />} />
+        <Route
+          path="/saldo"
+          element={
+            <Saldo balance={balance} balanceError={balanceError} refreshBalance={refreshBalance} />
+          }
+        />
         <Route path="/ai" element={<TitlePage title="AI" />} />
         <Route path="*" element={<Navigate to="/aplikasi" replace />} />
       </Routes>

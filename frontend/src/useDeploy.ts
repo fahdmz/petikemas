@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ApiError, createDeployment, SERVER_ERROR, type CatalogApp } from './api'
 
 type Deploying = { app: string; knownIds: string[] }
@@ -12,6 +12,7 @@ export function useDeploy(refreshBalance: () => Promise<number | null>) {
   const [failed, setFailed] = useState<Failed[]>([])
   const [shortfall, setShortfall] = useState<Shortfall | null>(null)
   const [error, setError] = useState('')
+  const clearShortfall = useCallback(() => setShortfall(null), [])
 
   async function start(item: CatalogApp, knownIds: string[], reload: () => Promise<unknown>) {
     setDeploying({ app: item.id, knownIds })
@@ -41,5 +42,5 @@ export function useDeploy(refreshBalance: () => Promise<number | null>) {
     setDeploying(null)
   }
 
-  return { deploying, failed, shortfall, error, start }
+  return { deploying, failed, shortfall, error, start, clearShortfall }
 }

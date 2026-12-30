@@ -8,6 +8,14 @@ export type Deployment = {
   address: string | null
   expires_at: string
 }
+export type LedgerEntry = {
+  kind: 'topup' | 'deploy' | 'refund' | 'ai'
+  amount: number
+  created_at: string
+  detail: string
+  tokens?: number
+}
+export type Topup = { amount: number; status: 'pending' | 'paid' | 'failed' | 'expired' }
 
 export const SERVER_ERROR = 'Server sedang bermasalah. Coba lagi sebentar lagi.'
 
@@ -91,6 +99,25 @@ export function createDeployment(app: string) {
 
 export function deleteDeployment(id: string) {
   return request(`/deployments/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function getLedger(): Promise<LedgerEntry[]> {
+  const response = await request('/ledger')
+  return response.json()
+}
+
+export async function createTopup(amount: number): Promise<{ id: string; payment_link_url: string }> {
+  const response = await request('/topups', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount }),
+  })
+  return response.json()
+}
+
+export async function getTopup(id: string): Promise<Topup> {
+  const response = await request(`/topups/${encodeURIComponent(id)}`)
+  return response.json()
 }
 
 export function errorMessage(error: unknown) {
