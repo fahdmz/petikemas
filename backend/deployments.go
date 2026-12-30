@@ -71,6 +71,12 @@ func (s *server) deleteDeployments(w http.ResponseWriter, r *http.Request, userI
 		return
 	}
 
+	if err != nil {
+		log.Println("find deployment:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
 	err = removeContainer(ctx, "petikemas-"+deploymentID)
 	if err != nil {
 		log.Println("remove container:", err)

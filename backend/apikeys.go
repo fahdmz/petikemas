@@ -36,6 +36,12 @@ func (s *server) createAPIKey(w http.ResponseWriter, r *http.Request, userID str
 		return
 	}
 
+	input.Name = strings.TrimSpace(input.Name)
+	if len(input.Name) < 1 || len(input.Name) > 50 {
+		http.Error(w, "name must be 1 to 50 bytes", http.StatusBadRequest)
+		return
+	}
+
 	key := "ptk_" + rand.Text()
 
 	var id string

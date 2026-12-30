@@ -66,6 +66,7 @@ func (s *server) sumopodWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validSignature(s.webhookSecret, r.Header, body) {
+		log.Println("webhook: invalid signature")
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return
 	}

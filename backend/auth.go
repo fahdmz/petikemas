@@ -91,7 +91,7 @@ func (s *server) requireUser(next func(w http.ResponseWriter, r *http.Request, u
 		}
 		if err != nil {
 			log.Println("read session:", err)
-			http.Error(w, "internal error", http.StatusUnauthorized)
+			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
 		next(w, r, userID)
@@ -104,7 +104,7 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, userID string) {
 		"SELECT email FROM users WHERE id = $1", userID).Scan(&email)
 	if err != nil {
 		log.Println("find current user:", err)
-		http.Error(w, "internal error", http.StatusUnauthorized)
+		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
