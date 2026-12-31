@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -62,22 +63,60 @@ func (s *server) createTopup(w http.ResponseWriter, r *http.Request, userID stri
 	json.NewEncoder(w).Encode(map[string]string{"id": topupID, "payment_link_url": link})
 }
 
-func (s *server) getTopup(w http.ResponseWriter, r *http.Request, userID string) {
-	var amount int64
-	var status string
-	err := s.db.QueryRow(r.Context(),
-		`SELECT amount, status FROM topups
-		WHERE id::text = $1 AND user_id = $2`, r.PathValue("id"), userID).Scan(&amount, &status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		http.Error(w, "topup not found", http.StatusNotFound)
+type topup struct {
+	ID             string    `json:"id"`
+	Amount         int64     `json:"amount"`
+	Status         string    `json:"status"`
+	PaymentLinkURL string    `json:"payment_link_url"`
+	CreatedAt      time.Time `json:"created_at"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
+const selectTopups = `SELECT id, amount,
+	CASE WHEN status = 'pending' AND created_at + interval '1 hour' <= now()
+		THEN 'expired' ELSE status END,
+	COALESCE(payment_link_url, ''), created_at, created_at + interval '1 hour'
+	FROM topups `
+
+func (s *server) listTopups(w http.ResponseWriter, r *http.Request, userID string) {
+	rows, err := s.db.Query(r.Context(), selectTopups+
+		`WHERE user_id = $1 AND payment_link_url IS NOT NULL
+		ORDER BY created_at DESC LIMIT 20`, userID)
+	if err != nil {
+		log.Println("list topups:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	topups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[topup])
 	if err != nil {
-		log.Println("find topup:", err)
+		log.Println("read topups:", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"amount": amount, "status": status})
+	json.NewEncoder(w).Encode(topups)
+}
+
+func (s *server) getTopup(w http.ResponseWriter, r *http.Request, userID string) {
+	rows, err := s.db.Query(r.Context(), selectTopups+
+		"WHERE id::text = $1 AND user_id = $2", r.PathValue("id"), userID)
+	if err != nil {
+		log.Println("find topup:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	found, err := pgx.CollectOneRow(rows, pgx.RowToStructByPos[topup])
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "topup not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Println("read topup:", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(found)
 }

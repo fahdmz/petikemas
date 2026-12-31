@@ -21,6 +21,7 @@ func (s *server) createPayment(ctx context.Context, topupID string, amount int64
 		"amount":                   amount,
 		"currency":                 "IDR",
 		"payment_method_type_code": "QRIS",
+		"expires_in_hours":         1,
 	}
 	if strings.HasPrefix(s.appURL, "https://") {
 		input["success_return_url"] = s.appURL + "/saldo?topup=" + topupID

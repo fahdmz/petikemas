@@ -19,6 +19,8 @@ type server struct {
 	webhookSecret []byte
 	groqKey       string
 	appURL        string
+	smtpUser      string
+	smtpPassword  string
 }
 
 func main() {
@@ -70,13 +72,21 @@ func main() {
 		log.Fatal("APP_URL is not set")
 	}
 
+	smtpUser := os.Getenv("SMTP_USER")
+	smtpPassword := strings.ReplaceAll(os.Getenv("SMTP_PASSWORD"), " ", "")
+	if smtpUser == "" {
+		log.Println("SMTP_USER is not set, sign-up codes will be printed here")
+	}
+
 	mux := http.NewServeMux()
-	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey, appURL: appURL}
+	s := &server{db: db, rdb: rdb, sumopodKey: sumopodKey, webhookSecret: webhookSecret, groqKey: groqKey, appURL: appURL,
+		smtpUser: smtpUser, smtpPassword: smtpPassword}
 	s.recoverDeployments(context.Background())
 	s.recoverAI(context.Background())
 	go s.runExpiry(context.Background())
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("POST /register", s.register)
+	mux.HandleFunc("POST /register/verify", s.verifySignup)
 	mux.HandleFunc("POST /login", s.login)
 	mux.HandleFunc("GET /me", s.requireUser(s.me))
 	mux.HandleFunc("POST /logout", s.logout)
@@ -92,6 +102,7 @@ func main() {
 	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.chat))
 	mux.HandleFunc("GET /catalog", s.catalog)
 	mux.HandleFunc("GET /ledger", s.requireUser(s.listLedger))
+	mux.HandleFunc("GET /topups", s.requireUser(s.listTopups))
 	mux.HandleFunc("GET /topups/{id}", s.requireUser(s.getTopup))
 
 	log.Println("listening on 127.0.0.1:8080")
