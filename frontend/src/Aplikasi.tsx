@@ -9,6 +9,7 @@ import {
   type CatalogApp,
   type Deployment,
 } from './api'
+import { useFresh } from './motion'
 import { rupiah } from './rupiah'
 import type { Deploy } from './useDeploy'
 
@@ -72,6 +73,9 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
     (item) =>
       item.status !== 'failed' &&
       !(item.app === deploying?.app && !deploying.knownIds.includes(item.id)),
+  )
+  const fresh = useFresh(
+    deployments && rows.filter((item) => item.status === 'running').map((item) => item.id),
   )
   const creating = rows.some((item) => item.status === 'creating')
 
@@ -157,6 +161,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
                   <th scope="row">
                     {appName(deploying.app)}
                     <span className="detail">Sedang disiapkan, beberapa detik lagi</span>
+                    <span className="progress" />
                   </th>
                   <td>
                     <span className="muted">Tunggu sebentar</span>
@@ -187,7 +192,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
                 )
               })}
               {rows.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} className={fresh.has(item.id) ? 'fresh' : undefined}>
                   <th scope="row">
                     {appName(item.app)}
                     <span className="detail">
@@ -195,6 +200,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
                         ? 'Sedang disiapkan, beberapa detik lagi'
                         : `Berjalan, sisa ${daysLeft(item.expires_at)} hari`}
                     </span>
+                    {item.status === 'creating' && <span className="progress" />}
                   </th>
                   <td>
                     {item.status === 'creating' ? (
@@ -237,7 +243,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
           </p>
         )}
         {confirm && (
-          <div className="box spaced" role="alertdialog" aria-label="Hapus aplikasi">
+          <div className="box spaced step" role="alertdialog" aria-label="Hapus aplikasi">
             <p className="box-title">Hapus {appName(confirm.deployment.app)}?</p>
             <p>Datanya ikut terhapus dan sisa harinya tidak dikembalikan.</p>
             <div className="box-actions">

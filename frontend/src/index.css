@@ -184,15 +184,47 @@ button {
   gap: 24px;
 }
 
-.nav a {
-  padding: 16px 0 13px;
-  border-bottom: 3px solid transparent;
+.nav a,
+.views button {
+  position: relative;
+  padding: 16px 0;
   text-decoration: none;
 }
 
-.nav a[aria-current='page'] {
-  border-bottom-color: var(--yellow);
+.nav a::after,
+.views button::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--yellow);
+  content: '';
+  transform: scaleX(0);
+  transition: transform 200ms ease-out;
+}
+
+.nav a[aria-current='page'],
+.views button[aria-pressed='true'] {
   font-weight: 600;
+}
+
+.nav a[aria-current='page']::after,
+.views button[aria-pressed='true']::after {
+  transform: none;
+}
+
+.views {
+  display: flex;
+  gap: 24px;
+  margin-top: -8px;
+}
+
+.views button {
+  padding: 8px 0 11px;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .account {
@@ -373,10 +405,6 @@ a.button-inline:hover {
   font-size: 14px;
 }
 
-.notice {
-  margin: 0 0 28px;
-}
-
 .saldo {
   display: flex;
   flex-wrap: wrap;
@@ -444,7 +472,12 @@ a.button-inline:hover {
 }
 
 .history > p {
-  margin: 0;
+  margin: 14px 0 0;
+}
+
+.history .row-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .ai h1 {
@@ -605,6 +638,199 @@ a.button-inline:hover {
 
 .landing-models th {
   width: 72%;
+}
+
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.field-head .button-text {
+  padding: 0;
+  font-size: 14px;
+}
+
+.code-intro {
+  margin: -16px 0 28px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.code-intro strong,
+.dialog .muted strong {
+  color: var(--black);
+  font-weight: 600;
+}
+
+.field .code-input {
+  height: 60px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+}
+
+.code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 20px;
+  margin-top: 12px;
+}
+
+.dialog {
+  width: calc(100% - 40px);
+  max-width: 420px;
+  padding: 28px;
+  overflow: hidden auto;
+  border: 0;
+  border-radius: 8px;
+  color: var(--black);
+  animation: rise 200ms ease-out;
+}
+
+.dialog::backdrop {
+  background: rgb(28 28 28 / 55%);
+  animation: appear 200ms ease-out;
+}
+
+.dialog > .progress {
+  position: absolute;
+  inset: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.dialog h2,
+.dialog p {
+  margin: 0;
+}
+
+.dialog .balance {
+  margin: 4px 0 12px;
+}
+
+.dialog .time-left {
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog .error.spaced {
+  margin-top: 12px;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.dialog-actions .button-secondary {
+  padding: 0 18px;
+}
+
+.progress {
+  display: block;
+  width: 180px;
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  background: var(--yellow-light);
+}
+
+.progress::after {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--yellow);
+  content: '';
+  animation: travel 1.4s ease-in-out infinite;
+}
+
+.fresh > * {
+  animation: highlight 1.8s ease-out;
+}
+
+.step {
+  animation: rise 200ms ease-out;
+}
+
+.logo .door {
+  transform-box: view-box;
+  animation: open 700ms 150ms cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+
+.logo .left {
+  transform-origin: 14px 0;
+}
+
+.logo .right {
+  transform-origin: 42px 0;
+}
+
+.button-primary,
+.button-secondary,
+.button-dark,
+.button-danger,
+.presets button {
+  transition: transform 100ms ease-out, background-color 150ms ease-out;
+}
+
+.button-primary:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.button-dark:active,
+.button-danger:active:not(:disabled),
+.presets button:active {
+  transform: scale(0.98);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes travel {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes highlight {
+  from {
+    background: var(--yellow-light);
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scaleX(-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .progress::after {
+    width: 100%;
+  }
 }
 
 @media (max-width: 560px) {

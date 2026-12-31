@@ -18,7 +18,14 @@ export type LedgerEntry = {
   detail: string
   tokens?: number
 }
-export type Topup = { amount: number; status: 'pending' | 'paid' | 'failed' | 'expired' }
+export type Topup = {
+  id: string
+  amount: number
+  status: 'pending' | 'paid' | 'failed' | 'expired'
+  payment_link_url: string
+  created_at: string
+  expires_at: string
+}
 
 export const SERVER_ERROR = 'Server sedang bermasalah. Coba lagi sebentar lagi.'
 
@@ -55,8 +62,17 @@ function postCredentials(path: string, email: string, password: string) {
   })
 }
 
-export function register(email: string, password: string) {
-  return postCredentials('/register', email, password)
+export async function register(email: string, password: string): Promise<string> {
+  const response = await postCredentials('/register', email, password)
+  return (await response.json()).signup_id
+}
+
+export function verifySignup(signupId: string, code: string) {
+  return request('/register/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ signup_id: signupId, code }),
+  })
 }
 
 export function login(email: string, password: string) {
@@ -136,6 +152,11 @@ export async function createTopup(amount: number): Promise<{ id: string; payment
   return response.json()
 }
 
+export async function getTopups(): Promise<Topup[]> {
+  const response = await request('/topups')
+  return response.json()
+}
+
 export async function getTopup(id: string): Promise<Topup> {
   const response = await request(`/topups/${encodeURIComponent(id)}`)
   return response.json()
@@ -147,6 +168,23 @@ export function errorMessage(error: unknown) {
       return 'Periksa lagi email dan password kamu.'
     case 401:
       return 'Email atau password salah.'
+    case 409:
+      return 'Email ini sudah terdaftar. Coba masuk.'
+    case 429:
+      return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.'
+    case 502:
+      return 'Kode belum bisa dikirim. Coba lagi sebentar lagi.'
+    default:
+      return SERVER_ERROR
+  }
+}
+
+export function codeErrorMessage(error: unknown) {
+  switch (error instanceof ApiError ? error.status : 0) {
+    case 400:
+      return 'Kodenya salah. Cek lagi email terbaru dari kami.'
+    case 410:
+      return 'Kode sudah tidak berlaku. Kirim ulang kode untuk mendapat yang baru.'
     case 409:
       return 'Email ini sudah terdaftar. Coba masuk.'
     default:

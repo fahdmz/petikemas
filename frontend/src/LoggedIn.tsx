@@ -3,7 +3,8 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-route
 import { getBalance, logout, SERVER_ERROR, setUnauthorizedHandler, type User } from './api'
 import Ai from './Ai'
 import Aplikasi from './Aplikasi'
-import { rupiah } from './rupiah'
+import Balance from './Balance'
+import Logo from './Logo'
 import Saldo from './Saldo'
 import { useDeploy } from './useDeploy'
 
@@ -65,7 +66,7 @@ export default function LoggedIn({ user, onLogout }: Props) {
       <header className="header">
         <div className="header-inner header-app">
           <Link className="brand" to="/aplikasi">
-            <img src="/petikemas-icon.svg" alt="" width="34" height="28" />
+            <Logo />
             PetiKemas
           </Link>
           <nav className="nav" aria-label="Utama">
@@ -74,7 +75,7 @@ export default function LoggedIn({ user, onLogout }: Props) {
             <NavLink to="/ai">AI</NavLink>
           </nav>
           <div className="account">
-            {balance !== null && !balanceError && <span>{rupiah(balance)}</span>}
+            {balance !== null && !balanceError && <span><Balance amount={balance} /></span>}
             <span className="email">{user.email}</span>
             <button className="button-text" type="button" onClick={handleLogout} disabled={loggingOut}>
               Keluar

@@ -4,6 +4,7 @@ import { getMe, SERVER_ERROR, type User } from './api'
 import AuthForm from './AuthForm'
 import HalamanDepan from './HalamanDepan'
 import LoggedIn from './LoggedIn'
+import Logo from './Logo'
 
 const PRIVATE_PATHS = ['/aplikasi', '/saldo', '/ai']
 
@@ -58,7 +59,7 @@ export default function App() {
       <header className="header">
         <div className="header-inner">
           <Link className="brand" to="/">
-            <img src="/petikemas-icon.svg" alt="" width="34" height="28" />
+            <Logo />
             PetiKemas
           </Link>
           {session.status === 'ready' && path === '/' && (

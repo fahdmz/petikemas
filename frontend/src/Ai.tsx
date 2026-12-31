@@ -49,7 +49,7 @@ function NewKey({ value, onClose }: { value: string; onClose: () => void }) {
   }
 
   return (
-    <div className="new-key" role="status">
+    <div className="new-key step" role="status">
       <p className="box-title">
         Salin key ini sekarang. Setelah ditutup, key tidak bisa dilihat lagi.
       </p>
@@ -224,7 +224,7 @@ export default function Ai() {
           </p>
         )}
         {confirm && (
-          <div className="box spaced" role="alertdialog" aria-label="Cabut key">
+          <div className="box spaced step" role="alertdialog" aria-label="Cabut key">
             <p className="box-title">Cabut key {confirm.apiKey.name}?</p>
             <p>Program yang memakai key ini langsung tidak bisa memakai AI.</p>
             <div className="box-actions">

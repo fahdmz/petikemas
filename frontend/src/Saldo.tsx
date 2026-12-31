@@ -6,13 +6,17 @@ import {
   getCatalog,
   getLedger,
   getTopup,
+  getTopups,
   SERVER_ERROR,
   type CatalogApp,
   type LedgerEntry,
   type Topup,
 } from './api'
-import { MONTHS } from './bulan'
+import Balance from './Balance'
+import { useFresh } from './motion'
+import PaymentDialog from './PaymentDialog'
 import { rupiah } from './rupiah'
+import { time } from './waktu'
 
 type Props = {
   balance: number | null
@@ -20,19 +24,11 @@ type Props = {
   refreshBalance: () => Promise<number | null>
 }
 
-type Notice = { kind: Topup['status'] | 'late' | 'error'; amount: number }
-
 const PRESETS = [50000, 100000, 250000]
 const MIN = 10000
 const MAX = 1000000
 const STORAGE_KEY = 'topup'
-const MESSAGES = {
-  pending: 'Menunggu pembayaran masuk.',
-  late: 'Pembayaran belum masuk. Kalau kamu sudah bayar, muat ulang halaman ini.',
-  failed: 'Pembayaran gagal. Saldo kamu tidak berubah.',
-  expired: 'Waktu pembayaran habis. Saldo kamu tidak berubah.',
-  error: SERVER_ERROR,
-}
+const STATUS = { pending: 'Menunggu', paid: 'Berhasil', failed: 'Gagal', expired: 'Kedaluwarsa' }
 
 function storedTopup() {
   try {
@@ -51,42 +47,54 @@ function storeTopup(id: string | null) {
   }
 }
 
-function time(value: string) {
-  const date = new Date(value)
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${pad(date.getHours())}.${pad(date.getMinutes())}`
+function openTab() {
+  const tab = window.open('', '_blank')
+  if (tab) {
+    tab.opener = null
+    tab.document.title = 'Membuka pembayaran'
+    tab.document.body.textContent = 'Membuka halaman pembayaran...'
+  }
+  return tab
 }
+
+const ledgerKey = (entry: LedgerEntry) => `${entry.kind}:${entry.created_at}`
 
 export default function Saldo({ balance, balanceError, refreshBalance }: Props) {
   const [amount, setAmount] = useState(PRESETS[0])
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(false)
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const [check, setCheck] = useState(0)
+  const [watching, setWatching] = useState(
+    () => new URLSearchParams(window.location.search).get('topup') ?? storedTopup(),
+  )
+  const [popup, setPopup] = useState<Topup | null>(null)
+  const [checkFailed, setCheckFailed] = useState(false)
+  const [view, setView] = useState<'saldo' | 'pembayaran'>('saldo')
   const [ledger, setLedger] = useState<LedgerEntry[] | null>(null)
   const [ledgerError, setLedgerError] = useState(false)
+  const [topups, setTopups] = useState<Topup[] | null>(null)
+  const [topupsError, setTopupsError] = useState(false)
   const [apps, setApps] = useState<CatalogApp[] | null>(null)
   const [appsError, setAppsError] = useState(false)
   const latest = useRef(0)
+  const showPending = useRef(true)
   const navigate = useNavigate()
+  const freshEntries = useFresh(ledger && ledger.map(ledgerKey))
+  const freshTopups = useFresh(topups && topups.map((item) => `${item.id}:${item.status}`))
 
-  const loadLedger = useCallback(async () => {
+  const loadHistory = useCallback(async () => {
     const seq = ++latest.current
-    try {
-      const list = await getLedger()
-      if (seq === latest.current) {
-        setLedger(list)
-        setLedgerError(false)
-      }
-    } catch {
-      if (seq === latest.current) setLedgerError(true)
-    }
+    const [entries, payments] = await Promise.allSettled([getLedger(), getTopups()])
+    if (seq !== latest.current) return
+    setLedgerError(entries.status === 'rejected')
+    if (entries.status === 'fulfilled') setLedger(entries.value)
+    setTopupsError(payments.status === 'rejected')
+    if (payments.status === 'fulfilled') setTopups(payments.value)
   }, [])
 
   useEffect(() => {
     refreshBalance()
-    loadLedger()
-  }, [refreshBalance, loadLedger])
+    loadHistory()
+  }, [refreshBalance, loadHistory])
 
   useEffect(() => {
     let ignore = false
@@ -104,75 +112,98 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
   }, [])
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('topup') ?? storedTopup()
-    if (!id) return
+    if (!watching) return
+    const id = watching
     let stopped = false
-    let timer = 0
-    const deadline = Date.now() + 2 * 60 * 1000
+    let busy = false
 
-    const finish = () => {
+    function finish() {
       if (storedTopup() === id) storeTopup(null)
+      setWatching(null)
       navigate('/saldo', { replace: true })
     }
 
-    const poll = async () => {
-      let pending = true
+    async function check() {
+      if (busy) return
+      busy = true
       try {
         const topup = await getTopup(id)
         if (stopped) return
-        setNotice({ kind: topup.status, amount: topup.amount })
-        if (topup.status !== 'pending') {
+        setCheckFailed(false)
+        if (topup.status === 'pending') {
+          if (showPending.current) setPopup(topup)
+          showPending.current = false
+        } else {
+          setPopup(topup)
           finish()
-          if (topup.status === 'paid') {
-            refreshBalance()
-            loadLedger()
-          }
-          return
+          refreshBalance()
+          loadHistory()
         }
       } catch (error) {
         if (stopped) return
         if (error instanceof ApiError && error.status === 404) {
-          setNotice(null)
+          setPopup(null)
           finish()
-          return
+        } else {
+          setCheckFailed(true)
         }
-        pending = false
-        setNotice({ kind: 'error', amount: 0 })
+      } finally {
+        busy = false
       }
-      if (Date.now() < deadline) timer = window.setTimeout(poll, 3000)
-      else if (pending) setNotice({ kind: 'late', amount: 0 })
     }
 
-    poll()
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') check()
+    }
+
+    check()
+    const timer = window.setInterval(check, 3000)
+    document.addEventListener('visibilitychange', handleVisibility)
     return () => {
       stopped = true
-      window.clearTimeout(timer)
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [check, navigate, refreshBalance, loadLedger])
+  }, [watching, navigate, refreshBalance, loadHistory])
 
-  useEffect(() => {
-    function handleShow(event: PageTransitionEvent) {
-      if (!event.persisted) return
-      setSending(false)
-      setCheck((value) => value + 1)
-    }
-    window.addEventListener('pageshow', handleShow)
-    return () => window.removeEventListener('pageshow', handleShow)
-  }, [])
+  function watch(id: string) {
+    storeTopup(id)
+    showPending.current = true
+    setCheckFailed(false)
+    setWatching(id)
+  }
+
+  function resume(topup: Topup) {
+    watch(topup.id)
+    showPending.current = false
+    setPopup(topup)
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const tab = openTab()
     setSending(true)
     setSendError(false)
     try {
       const topup = await createTopup(amount)
-      storeTopup(topup.id)
-      navigate('/saldo', { replace: true })
-      window.location.assign(topup.payment_link_url)
+      if (tab) tab.location.replace(topup.payment_link_url)
+      watch(topup.id)
+      loadHistory()
     } catch {
+      tab?.close()
       setSendError(true)
-      setSending(false)
     }
+    setSending(false)
+  }
+
+  function handleClose() {
+    if (popup?.status === 'pending') storeTopup(null)
+    setPopup(null)
+  }
+
+  function handleRetry() {
+    if (popup) setAmount(popup.amount)
+    setPopup(null)
   }
 
   const appName = (id: string) => apps?.find((item) => item.id === id)?.name ?? id
@@ -197,18 +228,6 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
     <main className="app-page">
       <h1>Saldo</h1>
 
-      {notice?.kind === 'paid' && (
-        <div className="box notice" role="status">
-          <p className="box-title">Pembayaran diterima</p>
-          <p>Saldo kamu bertambah {rupiah(notice.amount)}.</p>
-        </div>
-      )}
-      {notice && notice.kind !== 'paid' && (
-        <p className={notice.kind === 'error' ? 'error notice' : 'muted notice'} role="status">
-          {MESSAGES[notice.kind]}
-        </p>
-      )}
-
       <div className="saldo">
         <section>
           <p className="muted balance-label">Saldo sekarang</p>
@@ -217,7 +236,7 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
               {SERVER_ERROR}
             </p>
           ) : (
-            <p className="balance">{balance === null ? '\u00a0' : rupiah(balance)}</p>
+            <p className="balance">{balance === null ? '\u00a0' : <Balance amount={balance} />}</p>
           )}
 
           <h2>Top up</h2>
@@ -257,7 +276,7 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
             >
               Lanjut ke pembayaran
             </button>
-            <p className="note">Pembayaran QRIS dibuka di halaman Sumopod.</p>
+            <p className="note">Pembayaran QRIS dibuka di tab baru, di halaman Sumopod.</p>
             {sendError && (
               <p className="error" role="alert">
                 Halaman pembayaran belum bisa dibuka. Coba lagi sebentar lagi.
@@ -268,35 +287,108 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
 
         <section className="history">
           <h2>Riwayat</h2>
-          {ready && ledger.length > 0 && (
-            <table className="list">
-              <tbody>
-                {ledger.map((entry, index) => {
-                  const { title, detail } = describe(entry)
-                  return (
-                    <tr key={index}>
-                      <th scope="row">
-                        {title}
-                        <span className="detail">{detail}</span>
-                      </th>
-                      <td>
-                        {entry.amount < 0 ? '-' : '+'}
-                        {rupiah(Math.abs(entry.amount))}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div className="views" role="group" aria-label="Pilih riwayat">
+            <button type="button" aria-pressed={view === 'saldo'} onClick={() => setView('saldo')}>
+              Saldo
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'pembayaran'}
+              onClick={() => setView('pembayaran')}
+            >
+              Pembayaran
+            </button>
+          </div>
+          {view === 'saldo' && (
+            <>
+              {ready && ledger.length > 0 && (
+                <table className="list">
+                  <tbody>
+                    {ledger.map((entry) => {
+                      const { title, detail } = describe(entry)
+                      const key = ledgerKey(entry)
+                      return (
+                        <tr key={key} className={freshEntries.has(key) ? 'fresh' : undefined}>
+                          <th scope="row">
+                            {title}
+                            <span className="detail">{detail}</span>
+                          </th>
+                          <td>
+                            {entry.amount < 0 ? '-' : '+'}
+                            {rupiah(Math.abs(entry.amount))}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
+              {ready && ledger.length === 0 && <p className="muted">Belum ada riwayat.</p>}
+              {(ledgerError || appsError) && (
+                <p className="error spaced" role="alert">
+                  {SERVER_ERROR}
+                </p>
+              )}
+            </>
           )}
-          {ready && ledger.length === 0 && <p className="muted">Belum ada riwayat.</p>}
-          {(ledgerError || appsError) && (
-            <p className="error spaced" role="alert">
-              {SERVER_ERROR}
-            </p>
+          {view === 'pembayaran' && (
+            <>
+              {topups && topups.length > 0 && (
+                <table className="list">
+                  <tbody>
+                    {topups.map((item) => (
+                      <tr
+                        key={item.id}
+                        className={
+                          freshTopups.has(`${item.id}:${item.status}`) ? 'fresh' : undefined
+                        }
+                      >
+                        <th scope="row">
+                          {rupiah(item.amount)}
+                          <span className="detail">{time(item.created_at)}, QRIS</span>
+                        </th>
+                        <td>
+                          <div className="row-actions">
+                            <span className={item.status === 'failed' ? 'error' : undefined}>
+                              {STATUS[item.status]}
+                            </span>
+                            {item.status === 'pending' && (
+                              <button
+                                className="button-text"
+                                type="button"
+                                onClick={() => resume(item)}
+                              >
+                                Lanjutkan
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {topups && topups.length === 0 && <p className="muted">Belum ada pembayaran.</p>}
+              {topupsError && (
+                <p className="error spaced" role="alert">
+                  {SERVER_ERROR}
+                </p>
+              )}
+            </>
           )}
         </section>
       </div>
+
+      {popup && (
+        <PaymentDialog
+          key={popup.id}
+          topup={popup}
+          balance={balance}
+          checkFailed={checkFailed}
+          onClose={handleClose}
+          onRetry={handleRetry}
+        />
+      )}
     </main>
   )
 }
