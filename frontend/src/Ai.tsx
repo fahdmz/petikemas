@@ -10,6 +10,7 @@ import {
   type Model,
 } from './api'
 import { MONTHS } from './bulan'
+import { modelName } from './modelName'
 import { rupiah } from './rupiah'
 
 const API_URL: string = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8080'
@@ -287,7 +288,7 @@ export default function Ai() {
           <section className="prices">
             {models.map((model) => (
               <div key={model.id}>
-                <h2>Harga {model.id.slice(model.id.indexOf('/') + 1)}</h2>
+                <h2>Harga {modelName(model.id)}</h2>
                 <table className="list">
                   <tbody>
                     <tr>
