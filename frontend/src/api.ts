@@ -28,6 +28,7 @@ export type Topup = {
 }
 
 export const SERVER_ERROR = 'Server sedang bermasalah. Coba lagi sebentar lagi.'
+export const TOO_MANY = 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.'
 
 export class ApiError extends Error {
   status: number
@@ -171,7 +172,7 @@ export function errorMessage(error: unknown) {
     case 409:
       return 'Email ini sudah terdaftar. Coba masuk.'
     case 429:
-      return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.'
+      return TOO_MANY
     case 502:
       return 'Kode belum bisa dikirim. Coba lagi sebentar lagi.'
     default:

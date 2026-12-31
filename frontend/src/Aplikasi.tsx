@@ -304,7 +304,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
         )}
         {(catalogError || deploy.error) && (
           <p className="error spaced" role="alert">
-            {SERVER_ERROR}
+            {deploy.error || SERVER_ERROR}
           </p>
         )}
         {deploy.shortfall && (

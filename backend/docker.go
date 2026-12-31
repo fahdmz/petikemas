@@ -25,17 +25,42 @@ var appTemplates = map[string]appTemplate{
 	}, "n8n": {
 		Name:        "n8n",
 		Description: "Menjalankan tugas otomatis",
-		Image:       "n8nio/n8n:latest",
+		Image:       "n8nio/n8n:3.7.8",
 		Port:        "5678",
 		Price:       20000,
 	},
 }
 
+const appNetwork = "petikemas-apps"
+
+func ensureNetwork(ctx context.Context) error {
+	err := exec.CommandContext(ctx, "docker", "network", "inspect", appNetwork).Run()
+	if err == nil {
+		return nil
+	}
+
+	out, err := exec.CommandContext(ctx, "docker", "network", "create",
+		"--opt", "com.docker.network.bridge.enable_icc=false",
+		appNetwork).CombinedOutput()
+	if err != nil && !strings.Contains(string(out), "already exists") {
+		return fmt.Errorf("docker network create: %w: %s", err, out)
+	}
+	return nil
+}
+
 func runContainer(ctx context.Context, name string, app appTemplate) (string, error) {
+	err := ensureNetwork(ctx)
+	if err != nil {
+		return "", err
+	}
+
 	out, err := exec.CommandContext(ctx, "docker", "run", "-d",
 		"--name", name,
 		"--memory", "512m",
 		"--cpus", "0.5",
+		"--pids-limit", "256",
+		"--security-opt", "no-new-privileges",
+		"--network", appNetwork,
 		"-p", "127.0.0.1::"+app.Port,
 		app.Image).CombinedOutput()
 

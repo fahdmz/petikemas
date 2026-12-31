@@ -51,6 +51,14 @@ Akun baru dibuat setelah kode dari email dimasukkan dengan benar. Sebelum itu, d
 - Kode baru bisa diminta setelah 1 menit, paling banyak 5 kali per jam untuk satu email.
 - Setelah 5 kali login gagal, email itu harus menunggu sampai 15 menit.
 
+## Keamanan
+
+- **Container:** dibatasi memori, CPU, dan jumlah prosesnya, tidak bisa menambah hak akses, dan tidak bisa saling terhubung di jaringan Docker.
+- **Batas per pengguna:** 5 aplikasi aktif, 10 permintaan AI per menit, serta masing-masing 20 deploy, top up, dan API key baru per jam.
+- **Request:** ukurannya paling besar 1 MB, dan koneksi yang lambat diputus.
+- **Session:** cookie `HttpOnly` dan `SameSite=Lax`, ditambah `Secure` kalau `APP_URL` memakai `https`.
+- **Akses data:** setiap query aplikasi, pembayaran, dan API key dibatasi ke pemiliknya.
+
 ## Menjalankan di laptop
 
 Yang dibutuhkan: Go 1.27, Node.js 22, Docker, API key dan webhook secret dari Sumopod Managed Payment (sandbox), serta API key dari Groq.
@@ -65,6 +73,13 @@ done
 ```
 
 Migrasi cukup dijalankan sekali. Kalau database belum siap, tunggu beberapa detik lalu ulangi.
+
+Unduh juga image aplikasinya, supaya deploy pertama tidak melewati batas waktu 2 menit:
+
+```sh
+docker pull louislam/uptime-kuma:1
+docker pull n8nio/n8n:3.7.8
+```
 
 **2. Backend**
 
@@ -147,4 +162,5 @@ Tes ini mencakup perhitungan biaya AI, dua deploy bersamaan dengan saldo untuk s
 - Setelah 30 hari aplikasi dihapus. Belum ada perpanjangan.
 - Data aplikasi ikut hilang saat aplikasi dihapus.
 - Belum ada fitur lupa password.
+- Belum ada batas permintaan per alamat IP untuk pendaftaran.
 - Pembayaran memakai sandbox, jadi tidak ada uang sungguhan.

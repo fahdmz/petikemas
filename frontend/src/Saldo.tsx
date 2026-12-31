@@ -8,6 +8,7 @@ import {
   getTopup,
   getTopups,
   SERVER_ERROR,
+  TOO_MANY,
   type CatalogApp,
   type LedgerEntry,
   type Topup,
@@ -62,7 +63,7 @@ const ledgerKey = (entry: LedgerEntry) => `${entry.kind}:${entry.created_at}`
 export default function Saldo({ balance, balanceError, refreshBalance }: Props) {
   const [amount, setAmount] = useState(PRESETS[0])
   const [sending, setSending] = useState(false)
-  const [sendError, setSendError] = useState(false)
+  const [sendError, setSendError] = useState('')
   const [watching, setWatching] = useState(
     () => new URLSearchParams(window.location.search).get('topup') ?? storedTopup(),
   )
@@ -183,15 +184,19 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
     event.preventDefault()
     const tab = openTab()
     setSending(true)
-    setSendError(false)
+    setSendError('')
     try {
       const topup = await createTopup(amount)
       if (tab) tab.location.replace(topup.payment_link_url)
       watch(topup.id)
       loadHistory()
-    } catch {
+    } catch (error) {
       tab?.close()
-      setSendError(true)
+      setSendError(
+        error instanceof ApiError && error.status === 429
+          ? TOO_MANY
+          : 'Halaman pembayaran belum bisa dibuka. Coba lagi sebentar lagi.',
+      )
     }
     setSending(false)
   }
@@ -279,7 +284,7 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
             <p className="note">Pembayaran QRIS dibuka di tab baru, di halaman Sumopod.</p>
             {sendError && (
               <p className="error" role="alert">
-                Halaman pembayaran belum bisa dibuka. Coba lagi sebentar lagi.
+                {sendError}
               </p>
             )}
           </form>

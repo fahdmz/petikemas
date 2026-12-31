@@ -6,6 +6,7 @@ import {
   getApiKeys,
   getCatalog,
   SERVER_ERROR,
+  TOO_MANY,
   type ApiKey,
   type Model,
 } from './api'
@@ -72,7 +73,7 @@ export default function Ai() {
   const [listError, setListError] = useState(false)
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState(false)
+  const [createError, setCreateError] = useState('')
   const [newKey, setNewKey] = useState<{ id: string; key: string } | null>(null)
   const [confirm, setConfirm] = useState<{ apiKey: ApiKey } | null>(null)
   const [revoking, setRevoking] = useState(false)
@@ -165,13 +166,13 @@ export default function Ai() {
     event.preventDefault()
     if (createDisabled) return
     setCreating(true)
-    setCreateError(false)
+    setCreateError('')
     try {
       setNewKey(await createApiKey(trimmed))
       setName('')
       reload()
-    } catch {
-      setCreateError(true)
+    } catch (error) {
+      setCreateError(error instanceof ApiError && error.status === 429 ? TOO_MANY : SERVER_ERROR)
     }
     setCreating(false)
   }
@@ -269,7 +270,7 @@ export default function Ai() {
         </form>
         {createError && (
           <p className="error spaced" role="alert">
-            {SERVER_ERROR}
+            {createError}
           </p>
         )}
       </section>

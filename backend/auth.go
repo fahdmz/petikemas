@@ -38,6 +38,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, userID str
 		Path:     "/",
 		MaxAge:   int(sessionDuration.Seconds()),
 		HttpOnly: true,
+		Secure:   strings.HasPrefix(s.appURL, "https://"),
 		SameSite: http.SameSiteLaxMode,
 	})
 	return nil
@@ -151,6 +152,7 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
+		Secure:   strings.HasPrefix(s.appURL, "https://"),
 		SameSite: http.SameSiteLaxMode,
 	})
 

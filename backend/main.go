@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -90,24 +91,31 @@ func main() {
 	mux.HandleFunc("POST /login", s.login)
 	mux.HandleFunc("GET /me", s.requireUser(s.me))
 	mux.HandleFunc("POST /logout", s.logout)
-	mux.HandleFunc("POST /topups", s.requireUser(s.createTopup))
+	mux.HandleFunc("POST /topups", s.requireUser(s.limitUser("topup", 20, time.Hour, s.createTopup)))
 	mux.HandleFunc("POST /webhooks/sumopod", s.sumopodWebhook)
 	mux.HandleFunc("GET /balance", s.requireUser(s.balance))
-	mux.HandleFunc("POST /deployments", s.requireUser(s.createDeployment))
+	mux.HandleFunc("POST /deployments", s.requireUser(s.limitUser("deploy", 20, time.Hour, s.createDeployment)))
 	mux.HandleFunc("GET /deployments", s.requireUser(s.listDeployments))
 	mux.HandleFunc("DELETE /deployments/{id}", s.requireUser(s.deleteDeployments))
-	mux.HandleFunc("POST /api-keys", s.requireUser(s.createAPIKey))
+	mux.HandleFunc("POST /api-keys", s.requireUser(s.limitUser("api-key", 20, time.Hour, s.createAPIKey)))
 	mux.HandleFunc("GET /api-keys", s.requireUser(s.listAPIKeys))
 	mux.HandleFunc("DELETE /api-keys/{id}", s.requireUser(s.revokeAPIKey))
-	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.chat))
+	mux.HandleFunc("POST /v1/chat/completions", s.requireAPIKey(s.limitUser("ai", 10, time.Minute, s.chat)))
 	mux.HandleFunc("GET /catalog", s.catalog)
 	mux.HandleFunc("GET /ledger", s.requireUser(s.listLedger))
 	mux.HandleFunc("GET /topups", s.requireUser(s.listTopups))
 	mux.HandleFunc("GET /topups/{id}", s.requireUser(s.getTopup))
 
 	log.Println("listening on 127.0.0.1:8080")
-	err = http.ListenAndServe("127.0.0.1:8080", mux)
-	log.Fatal(err)
+	httpServer := &http.Server{
+		Addr:              "127.0.0.1:8080",
+		Handler:           limitBody(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      5 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+	}
+	log.Fatal(httpServer.ListenAndServe())
 }
 
 func (s *server) healthz(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { ApiError, createDeployment, SERVER_ERROR, type CatalogApp } from './api'
+import { ApiError, createDeployment, SERVER_ERROR, TOO_MANY, type CatalogApp } from './api'
 
 type Deploying = { app: string; knownIds: string[] }
 type Failed = { app: string; price: number }
@@ -35,6 +35,10 @@ export function useDeploy(refreshBalance: () => Promise<number | null>) {
         setShortfall({ name: item.name, price: item.price, balance })
       } else if (status === 500 && message === 'deployment failed, balance refunded') {
         setFailed((list) => [{ app: item.id, price: item.price }, ...list])
+      } else if (status === 409) {
+        setError('Kamu sudah punya 5 aplikasi. Hapus satu dulu untuk menambah yang baru.')
+      } else if (status === 429) {
+        setError(TOO_MANY)
       } else {
         setError(SERVER_ERROR)
       }

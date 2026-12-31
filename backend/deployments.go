@@ -11,7 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var errInsufficientBalance = errors.New("insufficient balance")
+const maxActiveDeployments = 5
+
+var (
+	errInsufficientBalance = errors.New("insufficient balance")
+	errTooManyDeployments  = errors.New("too many apps")
+)
 
 type deployment struct {
 	ID        string    `json:"id"`
@@ -119,6 +124,16 @@ func (s *server) chargeDeployment(ctx context.Context, userID, app string, price
 		return "", errInsufficientBalance
 	}
 
+	var active int
+	err = tx.QueryRow(ctx,
+		"SELECT COUNT(*) FROM deployments WHERE user_id = $1 AND status IN ('creating', 'running')", userID).Scan(&active)
+	if err != nil {
+		return "", err
+	}
+	if active >= maxActiveDeployments {
+		return "", errTooManyDeployments
+	}
+
 	var deploymentID string
 	err = tx.QueryRow(ctx, "INSERT INTO deployments (user_id, app, price) VALUES ($1, $2, $3) RETURNING id", userID, app, price).Scan(&deploymentID)
 
@@ -210,6 +225,10 @@ func (s *server) createDeployment(w http.ResponseWriter, r *http.Request, userID
 	deploymentID, err := s.chargeDeployment(ctx, userID, input.App, app.Price)
 	if errors.Is(err, errInsufficientBalance) {
 		http.Error(w, "insufficient balance", http.StatusPaymentRequired)
+		return
+	}
+	if errors.Is(err, errTooManyDeployments) {
+		http.Error(w, "too many apps", http.StatusConflict)
 		return
 	}
 
