@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { getBalance, logout, SERVER_ERROR, setUnauthorizedHandler, type User } from './api'
+import Ai from './Ai'
 import Aplikasi from './Aplikasi'
 import { rupiah } from './rupiah'
 import Saldo from './Saldo'
@@ -94,17 +95,9 @@ export default function LoggedIn({ user, onLogout }: Props) {
             <Saldo balance={balance} balanceError={balanceError} refreshBalance={refreshBalance} />
           }
         />
-        <Route path="/ai" element={<TitlePage title="AI" />} />
+        <Route path="/ai" element={<Ai />} />
         <Route path="*" element={<Navigate to="/aplikasi" replace />} />
       </Routes>
     </>
-  )
-}
-
-function TitlePage({ title }: { title: string }) {
-  return (
-    <main className="app-page">
-      <h1>{title}</h1>
-    </main>
   )
 }

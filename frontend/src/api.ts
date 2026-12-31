@@ -1,5 +1,8 @@
 export type User = { id: string; email: string }
 export type CatalogApp = { id: string; name: string; description: string; price: number }
+export type Model = { id: string; input_price: number; output_price: number }
+export type Catalog = { apps: CatalogApp[]; models: Model[] }
+export type ApiKey = { id: string; name: string; hint: string; created_at: string }
 export type Deployment = {
   id: string
   app: string
@@ -79,9 +82,27 @@ export async function getBalance(): Promise<number> {
   return (await response.json()).balance
 }
 
-export async function getCatalog(): Promise<CatalogApp[]> {
+export async function getCatalog(): Promise<Catalog> {
   const response = await request('/catalog')
-  return (await response.json()).apps
+  return response.json()
+}
+
+export async function getApiKeys(): Promise<ApiKey[]> {
+  const response = await request('/api-keys')
+  return response.json()
+}
+
+export async function createApiKey(name: string): Promise<{ id: string; key: string }> {
+  const response = await request('/api-keys', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  return response.json()
+}
+
+export function deleteApiKey(id: string) {
+  return request(`/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export async function getDeployments(): Promise<Deployment[]> {

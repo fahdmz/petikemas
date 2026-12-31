@@ -52,7 +52,7 @@ export default function Aplikasi({ deploy, refreshBalance }: Props) {
   useEffect(() => {
     let ignore = false
     getCatalog().then(
-      (apps) => {
+      ({ apps }) => {
         if (!ignore) setCatalog(apps)
       },
       () => {

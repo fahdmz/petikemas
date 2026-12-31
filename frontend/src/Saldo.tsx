@@ -11,6 +11,7 @@ import {
   type LedgerEntry,
   type Topup,
 } from './api'
+import { MONTHS } from './bulan'
 import { rupiah } from './rupiah'
 
 type Props = {
@@ -25,7 +26,6 @@ const PRESETS = [50000, 100000, 250000]
 const MIN = 10000
 const MAX = 1000000
 const STORAGE_KEY = 'topup'
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const MESSAGES = {
   pending: 'Menunggu pembayaran masuk.',
   late: 'Pembayaran belum masuk. Kalau kamu sudah bayar, muat ulang halaman ini.',
@@ -91,8 +91,8 @@ export default function Saldo({ balance, balanceError, refreshBalance }: Props) 
   useEffect(() => {
     let ignore = false
     getCatalog().then(
-      (list) => {
-        if (!ignore) setApps(list)
+      ({ apps }) => {
+        if (!ignore) setApps(apps)
       },
       () => {
         if (!ignore) setAppsError(true)
